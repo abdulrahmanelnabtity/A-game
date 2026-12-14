@@ -1,0 +1,113 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A</title>
+<style>body{font:1.1rem system-ui;background:#0f6b52;color:#fff6dd;text-align:center;max-width:26rem;margin:auto;padding:1rem}input,button{font:inherit;width:100%;box-sizing:border-box;padding:.8rem;margin:.3rem 0;border:0;border-radius:12px}button{background:#f2b632;color:#222}.card{background:#fffaf0;color:#222;border-radius:18px;padding:2.5rem 1rem;margin:.8rem 0;font-size:1.3rem}</style></head><body>
+<h1>A</h1><div id="app">بنحمّل...</div><button id="mic" hidden>🎤 افتح المايك</button><audio id="au" autoplay></audio>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// الصق بيانات مشروعك من Firebase بدل السطر ده
+const CONFIG={apiKey:"AIzaSyAzLdcsM4dCRgt9oT9DvXp7B7ZHp6XmCrA",authDomain:"a-game-dcf6d.firebaseapp.com",databaseURL:"https://a-game-dcf6d-default-rtdb.firebaseio.com",projectId:"a-game-dcf6d",appId:"1:195166858182:web:da5b08b9e8e5e5541560c7"};
+const R=[
+['إيه الحاجة اللي كل ما تاخد منها تكبر؟','الحفرة','كل ما تشيل منها تراب، توسع أكتر.'],
+['ليه سنان ومبيعضش؟','المشط','سنانه معمولة للشعر، مش للأكل.'],
+['ليها عين ومبتشوفش؟','الإبرة','عينها هي الخرم اللي بيدخل منه الخيط.'],
+['كل ما تزيد، تشوف أقل. هي إيه؟','الضلمة','كل ما الدنيا تضلم، مش هتشوف حاجة.'],
+['بيت من غير باب ولا شباك؟','بيت الشِّعر','دي لعبة كلام: السطر في الشِّعر اسمه «بيت».'],
+['بيلف حوالين البيت ومبيتحركش؟','السور','«بيلف» يعني محاوطه، مش بيجري.'],
+['إيه اللي بتبتل وهي بتنشّف؟','الفوطة','بتاخد الميه منك فتتبل هي.'],
+['حاجة بتاعتك والناس بتستعملها أكتر منك؟','اسمك','الناس هي اللي بتناديك بيه طول اليوم.'],
+['ليه رقبة ومالوش راس؟','الإزازة','الجزء الرفيع فوق اسمه رقبة الإزازة.'],
+['بيزيد ومبينقصش أبدًا؟','العمر','كل يوم بيعدي بيتحسب عليه.'],
+['ابن أمك وأبوك، ومش أخوك ولا أختك، يبقى مين؟','إنت','ابن أمك وأبوك ومش أخوك.. مفيش غيرك إنت!'],
+['لو نطقت اسمه كسرته. هو إيه؟','السكوت','أول ما تقول أي كلمة السكوت بيخلص.']
+];
+const H=[
+'اعمل نفسك مذيع وقول للناس بمنتهى الحزن إن الكشري خلص من مصر.',
+'غني «سنة حلوة يا جميل» لطبق فول، وبصوت عالي ومسرسع.',
+'اعمل نفسك سواق ميكروباص وبتلم الأجرة من الموجودين.',
+'اعمل بياع في المترو وبيع فردة شراب للي على يمينك.',
+'اعمل أم مصرية لقت كوباية في أوضتك بقالها أسبوع.',
+'خلي حد يشرب ميه، وإنت علق عليه كأنه ماتش أهلي وزمالك.',
+'ارقص 10 ثواني، وإنت اللي تعمل المزيكا ببقك.',
+'قلّد واحد بيحلف إنه "على أول الشارع" وهو لسه في السرير.',
+'صالح الكرسي اللي قاعد عليه وقوله حقك عليا.',
+'اعمل إعلان مناديل بحماس كأنك بتبيع عربية.',
+'اتكلم زي المسلسلات التاريخي لحد ما دورك ييجي تاني.',
+'اعمل قطة رايحة تطلب من مديرها زيادة في المرتب.',
+'احكي إزاي الريموت ضاع منك كأنه فيلم رعب.',
+'اعزم اللي على شمالك عزومة مراكبية وأصرّ عليها 3 مرات.',
+'قول "أنا مش جعان" وإنت بتوصف محشي بالتفصيل.',
+'اعمل عريس مكسوف ورايح يطلب إيد التلاجة.',
+'امشي كأنك في فرح والبوفيه لسه فاتح.',
+'اشرح للشلة إزاي تعمل شاي كأنك دكتور في أوضة العمليات.'
+];
+const app=document.getElementById('app'),mic=document.getElementById('mic');
+const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x||'';if(c)e.className=c;return e};
+const inp=(ph,type)=>{const i=el('input');i.placeholder=ph;i.type=type||'text';return i};
+const say=m=>app.append(el('p',m));
+const btn=(t,f)=>{const b=el('button',t);b.onclick=async()=>{try{await f()}catch(e){say('حصلت مشكلة: '+e.message)}};return b};
+const show=(...n)=>app.replaceChildren(...n);
+const rnd=n=>Math.random()*n|0;
+let auth,db,uid,room,data,pc,stream;
+function login(){
+const m=inp('الإيميل','email'),p=inp('الباسورد (6 حروف على الأقل)','password');
+show(m,p,btn('دخول',()=>auth.signInWithEmailAndPassword(m.value,p.value)),btn('حساب جديد',()=>auth.createUserWithEmailAndPassword(m.value,p.value)));
+}
+function lobby(){
+const n=inp('اسمك'),c=inp('كود الغرفة (لصاحبك)');
+const enter=async create=>{
+const name=n.value.trim(),code=create?String(1000+rnd(9000)):c.value.trim();
+if(!name||!/^\d{4}$/.test(code))return say('اكتب اسمك، وكود من 4 أرقام لو هتدخل غرفة.');
+const ref=db.ref('rooms/'+code),old=(await ref.get()).val();
+if(create){if(old)return say('الكود متاخد، دوس تاني.');await ref.set({host:uid,game:{turn:0,stage:'q',r:rnd(R.length),h:rnd(H.length)}})}
+else{if(!old)return say('مفيش غرفة بالكود ده.');const ids=Object.keys(old.players||{});if(ids.length>1&&!ids.includes(uid))return say('الغرفة كاملة.')}
+await ref.child('players/'+uid).update({name,pts:((old&&old.players||{})[uid]||{}).pts||0});
+room=ref;mic.hidden=false;room.on('value',s=>{data=s.val();render(code)});
+};
+show(n,btn('اعمل غرفة',()=>enter(true)),c,btn('ادخل الغرفة',()=>enter(false)),btn('خروج من الحساب',()=>auth.signOut()));
+}
+function render(code){
+const g=data.game,ids=Object.keys(data.players).sort(),id=ids[g.turn%ids.length],p=data.players[id],host=data.host===uid;
+const next=()=>room.child('game').set({turn:g.turn+1,stage:'q',r:rnd(R.length),h:rnd(H.length)});
+const stage=s=>room.child('game/stage').set(s);
+const done=async d=>{await room.child('players/'+id+'/pts').set(p.pts+d);await next()};
+const [q,a,why]=R[g.r];
+show(el('p','كود الغرفة: '+code),el('h2','الدور على '+p.name),el('div',g.stage==='h'?'الحكم: '+H[g.h]:q,'card'));
+if(g.stage==='a')say('الحل: '+a+' - '+why);
+if(id===uid||host){
+if(g.stage==='q')app.append(btn('وريني الحل',()=>stage('a')));
+else if(g.stage==='a')app.append(btn('حلّها (+1)',()=>done(1)),btn('معرفهاش، هات الحكم',()=>stage('h')));
+else app.append(btn('نفّذ (+1)',()=>done(1)),btn('رفض (-1)',()=>done(-1)));
+}else say('استنى دورك 👀');
+say(ids.map(i=>data.players[i].name+': '+data.players[i].pts).join(' | '));
+if(host)app.append(btn('صفّر النقط',()=>Promise.all(ids.map(i=>room.child('players/'+i+'/pts').set(0)))),...ids.filter(i=>i!==uid).map(i=>btn('شيل '+data.players[i].name,()=>room.child('players/'+i).remove())));
+}
+// المايك: صاحب الغرفة بيتصل، والتاني بيرد
+function peer(side){
+if(pc)pc.close();
+pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+pc.ontrack=e=>document.getElementById('au').srcObject=e.streams[0];
+pc.onicecandidate=e=>e.candidate&&room.child('rtc/'+side).push(e.candidate.toJSON());
+pc.onconnectionstatechange=()=>{mic.textContent={connected:'🎤 المايك شغال',failed:'الصوت موصلش، دوسوا تاني'}[pc.connectionState]||'بنوصّل...'};
+return pc;
+}
+const listen=(side,c)=>room.child('rtc/'+side).on('child_added',s=>c.addIceCandidate(s.val()).catch(()=>{}));
+mic.onclick=async()=>{
+try{stream=stream||await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return say('اسمح للمتصفح يستخدم المايك.')}
+const rtc=room.child('rtc');rtc.off();rtc.child('h').off();rtc.child('g').off();
+mic.textContent='مستني التاني يفتح المايك...';
+if(data.host===uid){
+const c=peer('h'),offer=await c.createOffer(),sid=Date.now();
+await rtc.set({id:sid,offer:offer.toJSON()});await c.setLocalDescription(offer);
+rtc.child('answer').on('value',async s=>{const v=s.val();if(v&&!c.currentRemoteDescription){await c.setRemoteDescription(v);listen('g',c)}});
+}else{
+let last;
+rtc.on('value',async s=>{const v=s.val();if(!v||!v.offer||v.id===last)return;last=v.id;rtc.child('h').off();
+const c=peer('g');await c.setRemoteDescription(v.offer);const ans=await c.createAnswer();await c.setLocalDescription(ans);await rtc.child('answer').set(ans.toJSON());listen('h',c)});
+}
+};
+if(!CONFIG.apiKey)show(el('p','لسه محتاج تلصق بيانات Firebase جوه الملف (CONFIG).'));
+else{firebase.initializeApp(CONFIG);auth=firebase.auth();db=firebase.database();
+auth.onAuthStateChanged(u=>{if(room){room.off();location.reload();return}if(u){uid=u.uid;lobby()}else login()})}
+</script></body></html>
